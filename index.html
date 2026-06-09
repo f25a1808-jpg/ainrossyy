@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simpler Integration Calculator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-main: #f8fafc;
+            --bg-card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shade-color: rgba(79, 70, 229, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            background-color: var(--bg-card);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        header p {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+                overflow: vertical;
+            }
+            .sidebar {
+                width: 100% !important;
+                border-right: none !important;
+                border-bottom: 1px solid var(--border);
+            }
+            .graph-container {
+                height: 400px;
+            }
+        }
+
+        .sidebar {
+            width: 380px;
+            background-color: var(--bg-card);
+            border-right: 1px solid var(--border);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: var(--text-main);
+        }
+
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .limits-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .preset-btn {
+            background-color: #f1f5f9;
+            border: none;
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.25rem;
+            font-size: 0.815rem;
+            cursor: pointer;
+            color: var(--text-main);
+            transition: background 0.2s;
+        }
+
+        .preset-btn:hover {
+            background-color: #e2e8f0;
+        }
+
+        .result-card {
+            background-color: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            padding: 1.25rem;
+            margin-top: auto;
+        }
+
+        .result-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .result-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+            word-break: break-all;
+        }
+
+        .error-message {
+            color: #ef4444;
+            background-color: #fef2f2;
+            border: 1px solid #fca5a5;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            display: none;
+        }
+
+        .graph-container {
+            flex: 1;
+            position: relative;
+            background-color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 0.5rem;
+            background-color: #fafafa;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Definite Integration Calculator</h1>
+        <p>Simple operating alternative to complex graphing calculators</p>
+    </header>
+
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="input-group">
+                <label>Quick Examples</label>
+                <div class="presets">
+                    <button class="preset-btn" onclick="loadPreset('x^2', 0, 3)">Quadratic</button>
+                    <button class="preset-btn" onclick="loadPreset('sin(x)', 0, 'pi')">Sine Wave</button>
+                    <button class="preset-btn" onclick="loadPreset('4 - x^2', -2, 2)">Parabola</button>
+                    <button class="preset-btn" onclick="loadPreset('e^x', 0, 2)">Exponential</button>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="function-input">Function f(x)</label>
+                <input type="text" id="function-input" value="x^2" placeholder="e.g., x^2 - 2*x + 1">
+            </div>
+
+            <div class="limits-grid">
+                <div class="input-group">
+                    <label for="limit-a">Lower Limit (a)</label>
+                    <input type="text" id="limit-a" value="0">
+                </div>
+                <div class="input-group">
+                    <label for="limit-b">Upper Limit (b)</label>
+                    <input type="text" id="limit-b" value="3">
+                </div>
+            </div>
+
+            <div id="error-box" class="error-message"></div>
+
+            <div class="result-card">
+                <div class="result-title">Definite Integral Value</div>
+                <div id="result-display" class="result-value">0.00</div>
+            </div>
+        </div>
+
+        <div class="graph-container">
+            <canvas id="graphCanvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const functionInput = document.getElementById('function-input');
+        const limitAInput = document.getElementById('limit-a');
+        const limitBInput = document.getElementById('limit-b');
+        const resultDisplay = document.getElementById('result-display');
+        const errorBox = document.getElementById('error-box');
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Setup resize handling
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width - 40;
+            canvas.height = rect.height - 40;
+            calculateAndDraw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Attach dynamic calculation triggers
+        [functionInput, limitAInput, limitBInput].forEach(input => {
+            input.addEventListener('input', calculateAndDraw);
+        });
+
+        function loadPreset(formula, a, b) {
+            functionInput.value = formula;
+            limitAInput.value = a;
+            limitBInput.value = b;
+            calculateAndDraw();
+        }
+
+        // Evaluate standard math parsing
+        function evaluateY(expr, xVal) {
+            return math.evaluate(expr, { x: xVal });
+        }
+
+        // Numerical Integration using Simpson's Rule
+        function simpsonIntegration(expr, a, b, intervals = 2000) {
+            if (intervals % 2 !== 0) intervals++; 
+            const h = (b - a) / intervals;
+            let sum = evaluateY(expr, a) + evaluateY(expr, b);
+
+            for (let i = 1; i < intervals; i++) {
+                const x = a + i * h;
+                const coeff = (i % 2 === 0) ? 2 : 4;
+                sum += coeff * evaluateY(expr, x);
+            }
+            return (h / 3) * sum;
+        }
+
+        function calculateAndDraw() {
+            errorBox.style.display = 'none';
+            const exprString = functionInput.value.trim();
+            
+            let a, b;
+            try {
+                a = math.evaluate(limitAInput.value);
+                b = math.evaluate(limitBInput.value);
+            } catch(e) {
+                showError("Invalid numbers in limits of integration.");
+                return;
+            }
+
+            if (exprString === "" || isNaN(a) || isNaN(b)) return;
+
+            try {
+                // Perform calculation
+                let integralVal = simpsonIntegration(exprString, a, b);
+                
+                // Format nicely
+                if (Math.abs(integralVal) < 1e-10) integralVal = 0;
+                resultDisplay.textContent = Number(integralVal.toFixed(5)).toString();
+
+                // Draw configuration
+                drawGraph(exprString, a, b);
+            } catch (err) {
+                showError("Math Error: Check your function syntax. Use '*' for multiplication (e.g., 2*x).");
+            }
+        }
+
+        function showError(msg) {
+            errorBox.textContent = msg;
+            errorBox.style.display = 'block';
+            resultDisplay.textContent = "Error";
+        }
+
+        function drawGraph(expr, a, b) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Determine domain layout padding
+            const xMin = Math.min(a, b) - Math.abs(b - a) * 0.5 - 1;
+            const xMax = Math.max(a, b) + Math.abs(b - a) * 0.5 + 1;
+            
+            // Sample points to find optimal Y constraints dynamically
+            let samplePoints = [];
+            const samples = 300;
+            const step = (xMax - xMin) / samples;
+            let yMin = Infinity;
+            let yMax = -Infinity;
+
+            for (let i = 0; i <= samples; i++) {
+                const x = xMin + i * step;
+                try {
+                    const y = evaluateY(expr, x);
+                    if (typeof y === 'number' && !isNaN(y) && isFinite(y)) {
+                        samplePoints.push({x, y});
+                        if (y < yMin) yMin = y;
+                        if (y > yMax) yMax = y;
+                    }
+                } catch(e) {}
+            }
+
+            // Fallback parameters if range can't be computed securely
+            if (yMin === Infinity || yMax === -Infinity || yMin === yMax) {
+                yMin = -5; yMax = 5;
+            } else {
+                const padding = (yMax - yMin) * 0.15 || 1;
+                yMin -= padding;
+                yMax += padding;
+            }
+
+            // Coordinate mapping functions
+            function toScreenX(x) {
+                return ((x - xMin) / (xMax - xMin)) * canvas.width;
+            }
+            function toScreenY(y) {
+                return canvas.height - ((y - yMin) / (yMax - yMin)) * canvas.height;
+            }
+
+            // 1. Draw Grid Lines & Axes
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            
+            // Draw X-axis
+            const yZeroIdx = toScreenY(0);
+            ctx.beginPath();
+            ctx.moveTo(0, yZeroIdx);
+            ctx.lineTo(canvas.width, yZeroIdx);
+            ctx.stroke();
+
+            // Draw Y-axis
+            const xZeroIdx = toScreenX(0);
+            ctx.beginPath();
+            ctx.moveTo(xZeroIdx, 0);
+            ctx.lineTo(xZeroIdx, canvas.height);
+            ctx.stroke();
+
+            // Axis labels configuration
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px sans-serif';
+            ctx.fillText("x", canvas.width - 15, yZeroIdx - 5);
+            ctx.fillText("y", xZeroIdx + 8, 15);
+
+            // 2. Color Shading the Integration Target Area
+            if (samplePoints.length > 0) {
+                ctx.fillStyle = 'rgba(79, 70, 229, 0.18)';
+                ctx.beginPath();
+                ctx.moveTo(toScreenX(a), toScreenY(0));
+
+                const shadeSteps = 200;
+                const shadeDx = (b - a) / shadeSteps;
+                for (let i = 0; i <= shadeSteps; i++) {
+                    const x = a + i * shadeDx;
+                    try {
+                        const y = evaluateY(expr, x);
+                        if (!isNaN(y) && isFinite(y)) {
+                            ctx.lineTo(toScreenX(x), toScreenY(y));
+                        }
+                    } catch(e) {}
+                }
+                ctx.lineTo(toScreenX(b), toScreenY(0));
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 3. Plot Function Curve Curve
+            if (samplePoints.length > 1) {
+                ctx.strokeStyle = '#4f46e5';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                
+                let dynamicStarted = false;
+                for(let pt of samplePoints) {
+                    if (!dynamicStarted) {
+                        ctx.moveTo(toScreenX(pt.x), toScreenY(pt.y));
+                        dynamicStarted = true;
+                    } else {
+                        ctx.lineTo(toScreenX(pt.x), toScreenY(pt.y));
+                    }
+                }
+                ctx.stroke();
+            }
+
+            // 4. Anchor Boundary lines for visual reference limits
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            
+            // Line at x = a
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(a), 0);
+            ctx.lineTo(toScreenX(a), canvas.height);
+            ctx.stroke();
+            ctx.fillStyle = '#334155';
+            ctx.fillText(`a = ${Number(a.toFixed(2))}`, toScreenX(a) + 5, canvas.height - 10);
+
+            // Line at x = b
+            ctx.beginPath();
+            ctx.moveTo(toScreenX(b), 0);
+            ctx.lineTo(toScreenX(b), canvas.height);
+            ctx.stroke();
+            ctx.fillText(`b = ${Number(b.toFixed(2))}`, toScreenX(b) + 5, canvas.height - 25);
+            
+            ctx.setLineDash([]); // Reset structure
+        }
+
+        // Initialize view frame
+        setTimeout(resizeCanvas, 100);
+    </script>
+</body>
+</html>
